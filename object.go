@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/gatewaytofredom/pjson"
 	"github.com/zendev-sh/goai/provider"
 )
 
@@ -236,6 +237,9 @@ func (os *ObjectStream[T]) Err() error {
 	return os.streamErr
 }
 
+// maxJSONDepth is the maximum nesting depth tracked by the incremental partial JSON parser.
+const maxJSONDepth = 512
+
 func (os *ObjectStream[T]) consume(partialOut chan<- *T) {
 	defer close(os.doneCh)
 	// Surface a panic from any user hook fired during teardown (OnStepFinish,
@@ -305,19 +309,36 @@ func (os *ObjectStream[T]) consume(partialOut chan<- *T) {
 		}()
 	}
 
+	var (
+		partialParser *pjson.Parser
+		partialSnap   []byte
+	)
+	if partialOut != nil {
+		partialParser = pjson.New(
+			pjson.WithMaxDepth(maxJSONDepth),
+			pjson.WithMarkdownFence(),
+		)
+	}
+
 	for chunk := range os.source {
 		switch chunk.Type {
 		case provider.ChunkText:
 			os.text.WriteString(chunk.Text)
 
-			// Try to parse partial JSON.
+			// Try to parse partial JSON incrementally.
 			if partialOut != nil {
-				if partial, err := parsePartialJSON[T](os.text.String()); err == nil {
-					select {
-					case partialOut <- partial:
-					case <-os.ctx.Done():
-						os.streamErr = os.ctx.Err()
-						return
+				if _, err := partialParser.WriteString(chunk.Text); err == nil {
+					partialSnap = partialParser.CompleteJSONAppend(partialSnap[:0])
+					if len(partialSnap) > 0 {
+						var partial T
+						if err := json.Unmarshal(partialSnap, &partial); err == nil {
+							select {
+							case partialOut <- &partial:
+							case <-os.ctx.Done():
+								os.streamErr = os.ctx.Err()
+								return
+							}
+						}
 					}
 				}
 			}
