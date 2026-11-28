@@ -237,6 +237,9 @@ func (os *ObjectStream[T]) Err() error {
 	return os.streamErr
 }
 
+// maxJSONDepth is the maximum nesting depth tracked by the incremental partial JSON parser.
+const maxJSONDepth = 512
+
 func (os *ObjectStream[T]) consume(partialOut chan<- *T) {
 	defer close(os.doneCh)
 	// Surface a panic from any user hook fired during teardown (OnStepFinish,
@@ -311,7 +314,10 @@ func (os *ObjectStream[T]) consume(partialOut chan<- *T) {
 		partialSnap   []byte
 	)
 	if partialOut != nil {
-		partialParser = pjson.New(pjson.WithMaxDepth(maxJSONDepth))
+		partialParser = pjson.New(
+			pjson.WithMaxDepth(maxJSONDepth),
+			pjson.WithMarkdownFence(),
+		)
 	}
 
 	for chunk := range os.source {
