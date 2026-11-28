@@ -22,6 +22,7 @@ func TestResponsesStorageContinuation(t *testing.T) {
 	}{
 		{"deepseek-stateless", []string{"false"}},
 		{"openai-stored", []string{"true"}},
+		{"openai-stored-multiple-tool-rounds", []string{"true", "true"}},
 		{"gateway-omitted", []string{""}},
 		{"gateway-null", []string{"null"}},
 		{"stored-then-stateless", []string{"true", "false"}},
@@ -111,8 +112,15 @@ func TestResponsesStorageContinuation(t *testing.T) {
 					}
 					input := body["input"].([]any)
 					if tc.stores[step-1] != "false" {
-						if body["previous_response_id"] != "resp_1" || len(input) != 1 || input[0].(map[string]any)["type"] != "function_call_output" {
-							t.Fatalf("stored/unknown continuation changed: %#v", body)
+						if got, want := body["previous_response_id"], fmt.Sprintf("resp_%d", step); got != want {
+							t.Fatalf("request %d previous_response_id = %v, want %q", step+1, got, want)
+						}
+						if len(input) != 1 {
+							t.Fatalf("request %d input = %#v, want one tool output", step+1, input)
+						}
+						output := input[0].(map[string]any)
+						if output["type"] != "function_call_output" || output["call_id"] != fmt.Sprintf("call_%d", step) {
+							t.Fatalf("request %d input = %#v, want the previous step's tool output", step+1, input)
 						}
 						continue
 					}

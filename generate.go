@@ -732,10 +732,11 @@ func buildParams(opts options) provider.GenerateParams {
 }
 
 func setPreviousResponseID(params *provider.GenerateParams, response provider.ResponseMetadata) {
+	auto, _ := params.ProviderOptions["goaiAutoPreviousResponseID"].(bool)
 	// A Responses-compatible service can use resp_ IDs without storing any
 	// state. Its explicit storage result takes precedence over the ID heuristic.
 	if store, ok := response.ProviderMetadata["store"].(bool); ok && !store {
-		if auto, _ := params.ProviderOptions["goaiAutoPreviousResponseID"].(bool); auto {
+		if auto {
 			delete(params.ProviderOptions, "previousResponseId")
 			delete(params.ProviderOptions, "goaiAutoPreviousResponseID")
 		}
@@ -750,7 +751,7 @@ func setPreviousResponseID(params *provider.GenerateParams, response provider.Re
 	if store, ok := params.ProviderOptions["store"].(bool); ok && !store {
 		return
 	}
-	if _, ok := params.ProviderOptions["previousResponseId"]; ok {
+	if _, ok := params.ProviderOptions["previousResponseId"]; ok && !auto {
 		return
 	}
 	if _, ok := params.ProviderOptions["previous_response_id"]; ok {
