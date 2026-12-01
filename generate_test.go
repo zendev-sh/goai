@@ -167,11 +167,11 @@ func TestSetPreviousResponseID(t *testing.T) {
 
 func TestGenerateText_ToolLoopPropagatesPreviousResponseID(t *testing.T) {
 	var calls int
-	var secondOptions map[string]any
+	var secondResponseID string
 	model := &mockModel{id: "responses", generateFn: func(_ context.Context, params provider.GenerateParams) (*provider.GenerateResult, error) {
 		calls++
 		if calls == 2 {
-			secondOptions = params.ProviderOptions
+			secondResponseID, _ = params.ProviderOptions["previousResponseId"].(string)
 			return &provider.GenerateResult{Text: "done", FinishReason: provider.FinishStop, Response: provider.ResponseMetadata{ID: "resp_456"}}, nil
 		}
 		return &provider.GenerateResult{
@@ -188,18 +188,18 @@ func TestGenerateText_ToolLoopPropagatesPreviousResponseID(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if secondOptions["previousResponseId"] != "resp_123" {
-		t.Fatalf("second request options = %#v", secondOptions)
+	if secondResponseID != "resp_123" {
+		t.Fatalf("second request previousResponseId = %q, want resp_123", secondResponseID)
 	}
 }
 
 func TestStreamText_ToolLoopPropagatesPreviousResponseID(t *testing.T) {
 	var calls int
-	var secondOptions map[string]any
+	var secondResponseID string
 	model := &mockModel{id: "responses", streamFn: func(_ context.Context, params provider.GenerateParams) (*provider.StreamResult, error) {
 		calls++
 		if calls == 2 {
-			secondOptions = params.ProviderOptions
+			secondResponseID, _ = params.ProviderOptions["previousResponseId"].(string)
 			return streamFromChunks(
 				provider.StreamChunk{Type: provider.ChunkText, Text: "done"},
 				provider.StreamChunk{Type: provider.ChunkFinish, FinishReason: provider.FinishStop, Response: provider.ResponseMetadata{ID: "resp_456"}},
@@ -223,8 +223,8 @@ func TestStreamText_ToolLoopPropagatesPreviousResponseID(t *testing.T) {
 	if err := stream.Err(); err != nil {
 		t.Fatal(err)
 	}
-	if secondOptions["previousResponseId"] != "resp_123" {
-		t.Fatalf("second request options = %#v", secondOptions)
+	if secondResponseID != "resp_123" {
+		t.Fatalf("second request previousResponseId = %q, want resp_123", secondResponseID)
 	}
 }
 
