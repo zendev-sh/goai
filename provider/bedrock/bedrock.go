@@ -47,7 +47,9 @@ type ReasoningType string
 const (
 	// ReasoningEnabled enables extended thinking with a token budget.
 	ReasoningEnabled ReasoningType = "enabled"
-	// ReasoningDisabled disables reasoning.
+	// ReasoningDisabled disables reasoning. For Anthropic models it sends
+	// thinking {type: "disabled"}, except for models that predate thinking or
+	// cannot disable it, where nothing is sent.
 	ReasoningDisabled ReasoningType = "disabled"
 	// ReasoningAdaptive lets the model decide when to use reasoning.
 	ReasoningAdaptive ReasoningType = "adaptive"
@@ -244,6 +246,22 @@ func bedrockSupportsThinking(modelID string) bool {
 	return strings.Contains(modelID, "claude-3-7-sonnet") ||
 		strings.Contains(modelID, "claude-sonnet-4") ||
 		strings.Contains(modelID, "claude-opus-4")
+}
+
+// legacyClaudeRE matches Claude models that predate extended thinking (Claude
+// 3.5 and earlier). Bedrock rejects a "thinking" field for them, even a
+// disabled one. Mirrors the Vercel AI SDK's thinkingField check for Bedrock.
+var legacyClaudeRE = regexp.MustCompile(`claude-(?:instant|v?2|3-(?:5-)?(?:haiku|sonnet|opus))(?:[-.:]|$)`)
+
+// alwaysThinkingClaudeRE matches Claude models whose thinking cannot be
+// turned off; they reject thinking {type: "disabled"}.
+var alwaysThinkingClaudeRE = regexp.MustCompile(`claude-(?:opus-5-5|sonnet-5-5|fable-5)`)
+
+// bedrockCanDisableThinking reports whether an Anthropic model on Bedrock
+// accepts thinking {type: "disabled"}. Models that predate thinking do not
+// accept the field at all, and some newer models always think.
+func bedrockCanDisableThinking(modelID string) bool {
+	return !legacyClaudeRE.MatchString(modelID) && !alwaysThinkingClaudeRE.MatchString(modelID)
 }
 
 // modelSupportsTools returns whether a Bedrock model supports tool_use.
@@ -687,6 +705,10 @@ func (m *chatModel) applyBedrockOptions(body map[string]any, tools []provider.To
 			case ReasoningAdaptive:
 				additional["thinking"] = map[string]any{"type": "adaptive"}
 				isThinkingEnabled = true
+			case ReasoningDisabled:
+				if bedrockCanDisableThinking(m.ModelID()) {
+					additional["thinking"] = map[string]any{"type": "disabled"}
+				}
 			}
 
 			if cfg.MaxReasoningEffort != "" {
