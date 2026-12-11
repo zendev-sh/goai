@@ -1084,42 +1084,151 @@ func TestWithReasoningConfig_NonAnthropic(t *testing.T) {
 	}
 }
 
-func TestWithReasoningConfig_DisabledNoFields(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		body, _ := io.ReadAll(r.Body)
-		var req map[string]any
-		_ = json.Unmarshal(body, &req)
-
-		// Disabled type with no effort should not add additionalModelRequestFields.
-		if additional, ok := req["additionalModelRequestFields"].(map[string]any); ok {
-			if _, has := additional["thinking"]; has {
-				t.Error("disabled should not have thinking field")
-			}
-			if _, has := additional["reasoningConfig"]; has {
-				t.Error("disabled with no effort should not have reasoningConfig")
-			}
-		}
-
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = fmt.Fprint(w, converseResponse("ok", "end_turn", 1, 1))
-	}))
-	defer server.Close()
-
-	model := Chat("anthropic.claude-sonnet-4-v1:0",
-		WithAccessKey("AK"),
-		WithSecretKey("SK"),
-		WithBaseURL(server.URL),
-		WithReasoningConfig(ReasoningConfig{
-			Type: ReasoningDisabled,
-		}),
-	)
-	_, err := model.DoGenerate(t.Context(), provider.GenerateParams{
-		Messages: []provider.Message{
-			{Role: provider.RoleUser, Content: []provider.Part{{Type: provider.PartText, Text: "hi"}}},
+func TestReasoningConfig_Disabled(t *testing.T) {
+	disabledMap := map[string]any{"type": "disabled"}
+	tests := []struct {
+		name         string
+		modelID      string
+		typed        *ReasoningConfig
+		providerOpts map[string]any
+		// wantThinking is the expected additionalModelRequestFields.thinking;
+		// nil means the field must be absent.
+		wantThinking map[string]any
+		// wantRC is the expected additionalModelRequestFields.reasoningConfig;
+		// nil means the field must be absent.
+		wantRC map[string]any
+		// wantTemperature reports whether inferenceConfig.temperature survives.
+		wantTemperature bool
+	}{
+		{
+			name:            "anthropic typed",
+			modelID:         "anthropic.claude-sonnet-4-20250514-v1:0",
+			typed:           &ReasoningConfig{Type: ReasoningDisabled},
+			wantThinking:    map[string]any{"type": "disabled"},
+			wantTemperature: true,
 		},
-	})
-	if err != nil {
-		t.Fatal(err)
+		{
+			name:            "anthropic provider options",
+			modelID:         "us.anthropic.claude-opus-5",
+			providerOpts:    map[string]any{"reasoningConfig": disabledMap},
+			wantThinking:    map[string]any{"type": "disabled"},
+			wantTemperature: true,
+		},
+		{
+			name:            "claude 3.7 sonnet",
+			modelID:         "anthropic.claude-3-7-sonnet-20250219-v1:0",
+			typed:           &ReasoningConfig{Type: ReasoningDisabled},
+			wantThinking:    map[string]any{"type": "disabled"},
+			wantTemperature: true,
+		},
+		{
+			name:            "claude 3.5 sonnet not sent",
+			modelID:         "anthropic.claude-3-5-sonnet-20241022-v2:0",
+			typed:           &ReasoningConfig{Type: ReasoningDisabled},
+			wantTemperature: true,
+		},
+		{
+			name:            "claude 3 haiku not sent",
+			modelID:         "anthropic.claude-3-haiku-20240307-v1:0",
+			providerOpts:    map[string]any{"reasoningConfig": disabledMap},
+			wantTemperature: true,
+		},
+		{
+			name:            "claude v2 not sent",
+			modelID:         "anthropic.claude-v2:1",
+			typed:           &ReasoningConfig{Type: ReasoningDisabled},
+			wantTemperature: true,
+		},
+		{
+			name:            "model that cannot disable thinking not sent",
+			modelID:         "anthropic.claude-opus-5-5",
+			typed:           &ReasoningConfig{Type: ReasoningDisabled},
+			wantTemperature: true,
+		},
+		{
+			name:            "non-anthropic without effort",
+			modelID:         "amazon.nova-2-lite-v1:0",
+			typed:           &ReasoningConfig{Type: ReasoningDisabled},
+			wantTemperature: true,
+		},
+		{
+			name:            "non-anthropic typed with effort",
+			modelID:         "amazon.nova-2-lite-v1:0",
+			typed:           &ReasoningConfig{Type: ReasoningDisabled, MaxReasoningEffort: ReasoningEffortLow},
+			wantRC:          map[string]any{"type": "disabled", "maxReasoningEffort": "low"},
+			wantTemperature: true,
+		},
+		{
+			name:    "non-anthropic provider options with effort",
+			modelID: "amazon.nova-2-lite-v1:0",
+			providerOpts: map[string]any{"reasoningConfig": map[string]any{
+				"type": "disabled", "maxReasoningEffort": "low",
+			}},
+			wantRC:          map[string]any{"type": "disabled", "maxReasoningEffort": "low"},
+			wantTemperature: true,
+		},
+		{
+			name:         "anthropic enabled unchanged",
+			modelID:      "anthropic.claude-sonnet-4-20250514-v1:0",
+			typed:        &ReasoningConfig{Type: ReasoningEnabled, BudgetTokens: 2048},
+			wantThinking: map[string]any{"type": "enabled", "budget_tokens": float64(2048)},
+		},
+		{
+			name:         "anthropic adaptive unchanged",
+			modelID:      "anthropic.claude-sonnet-4-20250514-v1:0",
+			providerOpts: map[string]any{"reasoningConfig": map[string]any{"type": "adaptive"}},
+			wantThinking: map[string]any{"type": "adaptive"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				body, _ := io.ReadAll(r.Body)
+				var req map[string]any
+				_ = json.Unmarshal(body, &req)
+
+				additional, _ := req["additionalModelRequestFields"].(map[string]any)
+				thinking, hasThinking := additional["thinking"]
+				if tt.wantThinking == nil && hasThinking {
+					t.Errorf("thinking = %v, want absent", thinking)
+				}
+				if tt.wantThinking != nil && !reflect.DeepEqual(thinking, tt.wantThinking) {
+					t.Errorf("thinking = %v, want %v", thinking, tt.wantThinking)
+				}
+				rc, hasRC := additional["reasoningConfig"]
+				if tt.wantRC == nil && hasRC {
+					t.Errorf("reasoningConfig = %v, want absent", rc)
+				}
+				if tt.wantRC != nil && !reflect.DeepEqual(rc, tt.wantRC) {
+					t.Errorf("reasoningConfig = %v, want %v", rc, tt.wantRC)
+				}
+
+				ic, _ := req["inferenceConfig"].(map[string]any)
+				if _, hasTemp := ic["temperature"]; hasTemp != tt.wantTemperature {
+					t.Errorf("inferenceConfig.temperature present = %v, want %v", hasTemp, tt.wantTemperature)
+				}
+
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = fmt.Fprint(w, converseResponse("ok", "end_turn", 1, 1))
+			}))
+			defer server.Close()
+
+			opts := []Option{WithAccessKey("AK"), WithSecretKey("SK"), WithBaseURL(server.URL)}
+			if tt.typed != nil {
+				opts = append(opts, WithReasoningConfig(*tt.typed))
+			}
+			temp := 0.5
+			_, err := Chat(tt.modelID, opts...).DoGenerate(t.Context(), provider.GenerateParams{
+				Messages: []provider.Message{
+					{Role: provider.RoleUser, Content: []provider.Part{{Type: provider.PartText, Text: "hi"}}},
+				},
+				Temperature:     &temp,
+				ProviderOptions: tt.providerOpts,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+		})
 	}
 }
 
