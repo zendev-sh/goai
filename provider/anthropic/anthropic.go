@@ -711,11 +711,36 @@ func (m *chatModel) buildRequest(params provider.GenerateParams, streaming bool)
 	return body
 }
 
+// maxTokens returns the max_tokens to send. When extended thinking is enabled
+// with a budget, the budget is added on top of the output limit: the API
+// rejects requests where max_tokens <= thinking.budget_tokens. Matches Vercel
+// AI SDK (max_tokens = maxOutputTokens + thinkingBudget).
 func (m *chatModel) maxTokens(params provider.GenerateParams) int {
+	maxTokens := defaultMaxTokens
 	if params.MaxOutputTokens > 0 {
-		return params.MaxOutputTokens
+		maxTokens = params.MaxOutputTokens
 	}
-	return defaultMaxTokens
+	return maxTokens + enabledThinkingBudget(params.ProviderOptions)
+}
+
+// enabledThinkingBudget returns the budgetTokens of an enabled thinking
+// provider option, or 0 when thinking is absent, adaptive or disabled.
+func enabledThinkingBudget(opts map[string]any) int {
+	tm, ok := opts["thinking"].(map[string]any)
+	if !ok {
+		return 0
+	}
+	if t, _ := tm["type"].(string); t != "enabled" {
+		return 0
+	}
+	budget := 0
+	switch bt := tm["budgetTokens"].(type) {
+	case int:
+		budget = bt
+	case float64:
+		budget = int(bt)
+	}
+	return max(budget, 0)
 }
 
 // --- Message conversion ---

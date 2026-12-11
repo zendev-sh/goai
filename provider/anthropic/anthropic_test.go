@@ -731,6 +731,81 @@ func TestBuildRequest_MaxTokens(t *testing.T) {
 	}
 }
 
+// The API rejects max_tokens <= thinking.budget_tokens, so an enabled thinking
+// budget is added on top of max_tokens (Vercel AI SDK parity). Asserted on the
+// outgoing request body for both DoGenerate and DoStream.
+func TestChat_MaxTokensWithThinking(t *testing.T) {
+	tests := []struct {
+		name            string
+		maxOutputTokens int
+		thinking        map[string]any
+		want            int
+	}{
+		{"enabled with max", 4096, map[string]any{"type": "enabled", "budgetTokens": 2000}, 6096},
+		{"enabled with max float budget", 4096, map[string]any{"type": "enabled", "budgetTokens": float64(2000)}, 6096},
+		{"enabled without max", 0, map[string]any{"type": "enabled", "budgetTokens": 20000}, defaultMaxTokens + 20000},
+		{"enabled without budget", 4096, map[string]any{"type": "enabled"}, 4096},
+		{"enabled with negative budget", 4096, map[string]any{"type": "enabled", "budgetTokens": -1}, 4096},
+		{"adaptive", 4096, map[string]any{"type": "adaptive", "budgetTokens": 2000}, 4096},
+		{"disabled", 4096, map[string]any{"type": "disabled", "budgetTokens": 2000}, 4096},
+		{"no thinking", 4096, nil, 4096},
+		{"no thinking without max", 0, nil, defaultMaxTokens},
+	}
+
+	for _, tt := range tests {
+		for _, streaming := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/stream=%v", tt.name, streaming), func(t *testing.T) {
+				var got any
+				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					var reqBody map[string]any
+					b, _ := io.ReadAll(r.Body)
+					if err := json.Unmarshal(b, &reqBody); err != nil {
+						t.Errorf("failed to parse request body: %v", err)
+					}
+					got = reqBody["max_tokens"]
+					if reqBody["stream"] != true {
+						w.Header().Set("Content-Type", "application/json")
+						_, _ = fmt.Fprint(w, `{"id":"msg_1","type":"message","role":"assistant","content":[{"type":"text","text":"ok"}],"model":"claude-sonnet-4-20250514","stop_reason":"end_turn","usage":{"input_tokens":1,"output_tokens":1}}`)
+						return
+					}
+					w.Header().Set("Content-Type", "text/event-stream")
+					_, _ = fmt.Fprint(w, `data: {"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","content":[],"model":"claude-sonnet-4-20250514","usage":{"input_tokens":1,"output_tokens":0}}}`+"\n\n")
+					_, _ = fmt.Fprint(w, `data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`+"\n\n")
+					_, _ = fmt.Fprint(w, `data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"ok"}}`+"\n\n")
+					_, _ = fmt.Fprint(w, `data: {"type":"content_block_stop","index":0}`+"\n\n")
+					_, _ = fmt.Fprint(w, `data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":1}}`+"\n\n")
+					_, _ = fmt.Fprint(w, `data: {"type":"message_stop"}`+"\n\n")
+				}))
+				defer server.Close()
+
+				params := provider.GenerateParams{
+					Messages:        []provider.Message{{Role: provider.RoleUser, Content: []provider.Part{{Type: provider.PartText, Text: "hi"}}}},
+					MaxOutputTokens: tt.maxOutputTokens,
+				}
+				if tt.thinking != nil {
+					params.ProviderOptions = map[string]any{"thinking": tt.thinking}
+				}
+
+				model := Chat("claude-sonnet-4-20250514", WithAPIKey("test-key"), WithBaseURL(server.URL))
+				if streaming {
+					result, err := model.DoStream(t.Context(), params)
+					if err != nil {
+						t.Fatal(err)
+					}
+					for range result.Stream {
+					}
+				} else if _, err := model.DoGenerate(t.Context(), params); err != nil {
+					t.Fatal(err)
+				}
+
+				if got != float64(tt.want) {
+					t.Errorf("max_tokens = %v, want %d", got, tt.want)
+				}
+			})
+		}
+	}
+}
+
 func TestBuildRequest_ToolChoice(t *testing.T) {
 	m := &chatModel{id: "claude-sonnet-4-20250514", opts: options{baseURL: defaultBaseURL}}
 
