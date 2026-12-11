@@ -168,7 +168,37 @@ func TestParseStreamError(t *testing.T) {
 		{
 			"unknown error code",
 			`{"type":"error","error":{"code":"unknown_code","message":"something"}}`,
-			nil,
+			&ParsedStreamError{Type: "api_error", Message: "something"},
+		},
+		{
+			"numeric error code",
+			`{"type":"error","error":{"code":500,"message":"upstream failed"}}`,
+			&ParsedStreamError{Type: "api_error", Message: "upstream failed"},
+		},
+		{
+			"missing error code",
+			`{"type":"error","error":{"message":"server_error"}}`,
+			&ParsedStreamError{Type: "api_error", Message: "server_error"},
+		},
+		{
+			"null error code",
+			`{"type":"error","error":{"code":null,"message":"server_error"}}`,
+			&ParsedStreamError{Type: "api_error", Message: "server_error"},
+		},
+		{
+			"unknown code with empty message",
+			`{"type":"error","error":{"code":"server_error","message":""}}`,
+			&ParsedStreamError{Type: "api_error", Message: "unknown stream error"},
+		},
+		{
+			"error type without error object",
+			`{"type":"error"}`,
+			&ParsedStreamError{Type: "api_error", Message: "unknown stream error"},
+		},
+		{
+			"unknown code with overflow message",
+			`{"type":"error","error":{"code":"bad_request","message":"maximum context length is 8192 tokens"}}`,
+			&ParsedStreamError{Type: "context_overflow", Message: "maximum context length is 8192 tokens"},
 		},
 		{
 			"embedded error - LM Studio",
@@ -179,6 +209,21 @@ func TestParseStreamError(t *testing.T) {
 			"embedded error - context overflow",
 			`{"error":{"message":"input length greater than the context length"}}`,
 			&ParsedStreamError{Type: "context_overflow", Message: "input length greater than the context length"},
+		},
+		{
+			"embedded error - numeric code",
+			`{"error":{"code":502,"message":"Provider returned error"}}`,
+			&ParsedStreamError{Type: "api_error", Message: "Provider returned error"},
+		},
+		{
+			"embedded error - empty message",
+			`{"error":{"code":500,"message":""}}`,
+			&ParsedStreamError{Type: "api_error", Message: "unknown stream error"},
+		},
+		{
+			"embedded null error",
+			`{"id":"x","choices":[],"error":null}`,
+			nil,
 		},
 	}
 
@@ -403,9 +448,22 @@ func TestClassifyStreamError(t *testing.T) {
 			wantMsg:  "To use Codex with your ChatGPT plan, upgrade to Plus.",
 		},
 		{
-			name:    "nil for unknown code",
-			body:    `{"type":"error","error":{"code":"unknown","message":"nope"}}`,
-			wantNil: true,
+			name:     "api error - unknown code",
+			body:     `{"type":"error","error":{"code":"unknown","message":"nope"}}`,
+			wantType: "api",
+			wantMsg:  "nope",
+		},
+		{
+			name:     "api error - numeric code",
+			body:     `{"type":"error","error":{"code":500,"message":"upstream failed"}}`,
+			wantType: "api",
+			wantMsg:  "upstream failed",
+		},
+		{
+			name:     "api error - empty message",
+			body:     `{"type":"error","error":{"code":"server_error"}}`,
+			wantType: "api",
+			wantMsg:  "unknown stream error",
 		},
 		{
 			name:     "embedded error - LM Studio",

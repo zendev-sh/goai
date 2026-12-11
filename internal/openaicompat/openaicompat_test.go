@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -1114,6 +1116,58 @@ func TestParseStream_NonOverflowStreamError(t *testing.T) {
 	}
 	if chunks[0].Type != provider.ChunkError {
 		t.Errorf("type = %v, want error", chunks[0].Type)
+	}
+}
+
+func TestNewChatModel_StreamMidStreamErrorEvent(t *testing.T) {
+	tests := []struct {
+		name    string
+		event   string
+		wantMsg string
+	}{
+		{"unknown string code", `{"type":"error","error":{"code":"server_error","message":"upstream failed"}}`, "upstream failed"},
+		{"numeric code", `{"type":"error","error":{"code":500,"message":"upstream failed"}}`, "upstream failed"},
+		{"missing code", `{"type":"error","error":{"message":"upstream failed"}}`, "upstream failed"},
+		{"empty message", `{"type":"error","error":{"code":"server_error","message":""}}`, "unknown stream error"},
+		{"embedded error with numeric code", `{"error":{"code":502,"message":"Provider returned error"}}`, "Provider returned error"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "text/event-stream")
+				_, _ = fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"content\":\"Hel\"},\"index\":0}]}\n\n")
+				_, _ = fmt.Fprintf(w, "data: %s\n\n", tt.event)
+				_, _ = fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"content\":\"lo\"},\"index\":0}]}\n\n")
+				_, _ = fmt.Fprint(w, "data: [DONE]\n\n")
+			}))
+			defer server.Close()
+
+			model := NewChatModel(ChatModelConfig{
+				ProviderID:  "test",
+				ModelID:     "m",
+				BaseURL:     server.URL,
+				TokenSource: provider.StaticToken("key"),
+			})
+			stream, err := goai.StreamText(t.Context(), model, goai.WithPrompt("hi"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			result := stream.Result()
+
+			var apiErr *goai.APIError
+			if !errors.As(stream.Err(), &apiErr) {
+				t.Fatalf("Err() = %v (%T), want *goai.APIError", stream.Err(), stream.Err())
+			}
+			if apiErr.Message != tt.wantMsg {
+				t.Errorf("Message = %q, want %q", apiErr.Message, tt.wantMsg)
+			}
+			if apiErr.ResponseBody != tt.event {
+				t.Errorf("ResponseBody = %q, want %q", apiErr.ResponseBody, tt.event)
+			}
+			if result.Text != "Hel" {
+				t.Errorf("Text = %q, want %q (stream must stop at the error event)", result.Text, "Hel")
+			}
+		})
 	}
 }
 

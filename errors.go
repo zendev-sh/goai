@@ -1,6 +1,7 @@
 package goai
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -120,20 +121,32 @@ type ParsedStreamError struct {
 }
 
 // ParseStreamError parses a stream error event (used by Anthropic/OpenAI error events).
+// Any event with type "error", or with an embedded error object, yields a
+// non-nil result; a few well-known codes get a more specific classification.
 func ParseStreamError(body []byte) *ParsedStreamError {
 	var obj struct {
 		Type  string `json:"type"`
-		Error struct {
-			Code    string `json:"code"`
-			Message string `json:"message"`
+		Error *struct {
+			Code    json.RawMessage `json:"code"` // string or number, depending on the provider
+			Message string          `json:"message"`
 		} `json:"error"`
 	}
 	if err := json.Unmarshal(body, &obj); err != nil {
 		return nil
 	}
+	if obj.Type != "error" && obj.Error == nil {
+		return nil
+	}
+
+	var code, message string
+	if obj.Error != nil {
+		// Numeric codes leave code empty: none of the special cases below are numeric.
+		_ = json.Unmarshal(obj.Error.Code, &code)
+		message = obj.Error.Message
+	}
 
 	if obj.Type == "error" {
-		switch obj.Error.Code {
+		switch code {
 		case "context_length_exceeded":
 			return &ParsedStreamError{
 				Type:         StreamErrorContextOverflow,
@@ -155,26 +168,18 @@ func ParseStreamError(body []byte) *ParsedStreamError {
 				ResponseBody: string(body),
 			}
 		case "invalid_prompt":
-			msg := "Invalid prompt."
-			if obj.Error.Message != "" {
-				msg = obj.Error.Message
-			}
 			return &ParsedStreamError{
 				Type:         StreamErrorAPI,
-				Message:      msg,
+				Message:      cmp.Or(message, "Invalid prompt."),
 				IsRetryable:  false,
 				ResponseBody: string(body),
 			}
 		}
-		return nil
 	}
 
-	// Embedded error objects without type:"error" (LM Studio, llama.cpp server, etc.).
-	if obj.Error.Message != "" {
-		return streamErrorFromMessage(obj.Error.Message, body)
-	}
-
-	return nil
+	// Any other error event, including embedded error objects without
+	// type:"error" (OpenRouter, vLLM, LM Studio, llama.cpp server, etc.).
+	return streamErrorFromMessage(cmp.Or(message, "unknown stream error"), body)
 }
 
 func streamErrorFromMessage(message string, body []byte) *ParsedStreamError {
