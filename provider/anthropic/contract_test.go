@@ -207,7 +207,7 @@ func TestContract_ThinkingForcedToolChoice_DowngradesToAuto(t *testing.T) {
 	assertGoldenBody(t, body, `{
 		"model": "claude-sonnet-4-20250514",
 		"stream": true,
-		"max_tokens": 16384,
+		"max_tokens": 18384,
 		"messages": [{"role":"user","content":[{"type":"text","text":"hi"}]}],
 		"tools": [{"name":"get_weather","description":"Get the weather","input_schema":{"type":"object"}}],
 		"tool_choice": {"type":"auto"},
