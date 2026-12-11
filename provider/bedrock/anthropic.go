@@ -66,12 +66,9 @@ func AnthropicChat(modelID string, opts ...Option) provider.LanguageModel {
 	}
 	signing := &http.Client{
 		Transport: &bedrockAnthropicTransport{
-			base:         rt,
-			region:       o.region,
-			accessKey:    o.accessKey,
-			secretKey:    o.secretKey,
-			sessionToken: o.sessionToken,
-			bearerToken:  o.bearerToken,
+			base:   rt,
+			region: o.region,
+			auth:   o.auth(),
 		},
 	}
 
@@ -136,8 +133,9 @@ func bedrockAnthropicBodyTransformer(body map[string]any) map[string]any {
 // translates Bedrock's EventStream binary streaming responses into a plain
 // SSE byte stream that the anthropic provider's parseSSE can consume.
 type bedrockAnthropicTransport struct {
-	base                                                    http.RoundTripper
-	region, accessKey, secretKey, sessionToken, bearerToken string
+	base   http.RoundTripper
+	region string
+	auth   auth
 }
 
 func (t *bedrockAnthropicTransport) CanReleaseReplay() bool { return httpc.CanReleaseReplay(t.base) }
@@ -190,10 +188,11 @@ func (t *bedrockAnthropicTransport) RoundTrip(req *http.Request) (*http.Response
 		httpc.SetBody(req, body)
 	}
 
-	if t.bearerToken != "" {
-		req.Header.Set("Authorization", "Bearer "+t.bearerToken)
-	} else {
-		signAWSSigV4(req, body, t.accessKey, t.secretKey, t.sessionToken, t.region, "bedrock")
+	if err := t.auth.check(); err != nil {
+		return nil, permanentError{err}
+	}
+	if err := t.auth.authorize(req.Context(), req, body, t.region); err != nil {
+		return nil, permanentError{err}
 	}
 
 	resp, err := httpc.DoRoundTrip(t.base, req)

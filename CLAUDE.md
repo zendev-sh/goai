@@ -42,6 +42,7 @@ goai/
 │   ├── anthropic/          # Anthropic (Messages API)
 │   ├── google/             # Google Gemini (REST + Live realtime)
 │   ├── bedrock/            # AWS Bedrock (Converse API + SigV4 + EventStream, RWMutex for fallback; InvokeModel API for embeddings)
+│   │   └── awscreds/       # AWS SDK v2 credential chain adapter (separate go.mod)
 │   ├── vertex/             # Vertex AI
 │   ├── azure/              # Azure OpenAI
 │   ├── cohere/             # Cohere (Chat v2 + Embed)
@@ -65,7 +66,7 @@ goai/
 
 ## Key Rules
 
-1. **Keep dependencies minimal** - core runtime: direct `golang.org/x/oauth2` and `github.com/coder/websocket` (realtime transport, zero transitive deps), indirect `cloud.google.com/go/compute/metadata` for ADC; `go.uber.org/goleak` is test-only. Optional submodules (`observability/langfuse`, `observability/otel`) use separate `go.mod`.
+1. **Keep dependencies minimal** - core runtime: direct `golang.org/x/oauth2` and `github.com/coder/websocket` (realtime transport, zero transitive deps), indirect `cloud.google.com/go/compute/metadata` for ADC; `go.uber.org/goleak` is test-only. Optional submodules (`observability/langfuse`, `observability/otel`, `provider/bedrock/awscreds`) use separate `go.mod`.
 2. **Vercel AI SDK is the reference** - check Vercel source before modifying provider behavior
 3. **90% test coverage** per package - mock HTTP servers, not internals
 4. **Interface compliance checks** - provider structs should include compile-time checks (type name may vary, e.g. `*chatCompletionsModel`)

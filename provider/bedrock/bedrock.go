@@ -1,6 +1,8 @@
 // Package bedrock provides an AWS Bedrock language model implementation for GoAI.
 //
 // Uses AWS SigV4 signing for authentication (no AWS SDK dependency).
+// For rotating credentials, see WithCredentialsProvider and the optional
+// github.com/zendev-sh/goai/provider/bedrock/awscreds module.
 //
 // Usage:
 //
@@ -89,6 +91,7 @@ type options struct {
 	additionalModelRequestFields map[string]any
 	reasoningConfig              *ReasoningConfig
 	anthropicBeta                []string
+	credentialsProvider          CredentialsProvider
 }
 
 // WithRegion sets the AWS region.
@@ -763,15 +766,9 @@ func (m *chatModel) applyBedrockOptions(body map[string]any, tools []provider.To
 	}
 }
 
-func (m *chatModel) resolveAuth() error {
-	if m.opts.bearerToken == "" && (m.opts.accessKey == "" || m.opts.secretKey == "") {
-		return errors.New("bedrock: AWS_BEARER_TOKEN_BEDROCK or AWS_ACCESS_KEY_ID + AWS_SECRET_ACCESS_KEY required")
-	}
-	return nil
-}
-
 func (m *chatModel) doHTTP(ctx context.Context, body map[string]any, streaming bool) (*http.Response, error) {
-	if err := m.resolveAuth(); err != nil {
+	auth := m.opts.auth()
+	if err := auth.check(); err != nil {
 		return nil, err
 	}
 
@@ -813,12 +810,8 @@ func (m *chatModel) doHTTP(ctx context.Context, body map[string]any, streaming b
 	// Set User-Agent header.
 	req.Header.Set("User-Agent", "goai/amazon-bedrock")
 
-	// Auth: Bearer token (simple) or SigV4 (AWS standard).
-	// Matches Vercel AI SDK which supports both modes.
-	if m.opts.bearerToken != "" {
-		req.Header.Set("Authorization", "Bearer "+m.opts.bearerToken)
-	} else {
-		signAWSSigV4(req, jsonBody, m.opts.accessKey, m.opts.secretKey, m.opts.sessionToken, region, "bedrock")
+	if err := auth.authorize(ctx, req, jsonBody, region); err != nil {
+		return nil, err
 	}
 
 	resp, err := httpc.Do(m.httpClient(), req)
@@ -843,14 +836,14 @@ func (m *chatModel) httpClient() *http.Client {
 }
 
 // signAWSSigV4 signs an HTTP request using AWS Signature Version 4.
-func signAWSSigV4(req *http.Request, body []byte, accessKey, secretKey, sessionToken, region, service string) {
+func signAWSSigV4(req *http.Request, body []byte, creds Credentials, region, service string) {
 	now := time.Now().UTC()
 	dateStamp := now.Format("20060102")
 	amzDate := now.Format("20060102T150405Z")
 
 	req.Header.Set("x-amz-date", amzDate)
-	if sessionToken != "" {
-		req.Header.Set("x-amz-security-token", sessionToken)
+	if creds.SessionToken != "" {
+		req.Header.Set("x-amz-security-token", creds.SessionToken)
 	}
 
 	payloadHash := sha256Hex(body)
@@ -895,7 +888,7 @@ func signAWSSigV4(req *http.Request, body []byte, accessKey, secretKey, sessionT
 	stringToSign := "AWS4-HMAC-SHA256\n" + amzDate + "\n" + credentialScope + "\n" + sha256Hex([]byte(canonicalRequest))
 
 	signingKey := hmacSHA256(hmacSHA256(hmacSHA256(hmacSHA256(
-		[]byte("AWS4"+secretKey), []byte(dateStamp)),
+		[]byte("AWS4"+creds.SecretAccessKey), []byte(dateStamp)),
 		[]byte(region)),
 		[]byte(service)),
 		[]byte("aws4_request"))
@@ -903,7 +896,7 @@ func signAWSSigV4(req *http.Request, body []byte, accessKey, secretKey, sessionT
 	signature := hex.EncodeToString(hmacSHA256(signingKey, []byte(stringToSign)))
 
 	auth := fmt.Sprintf("AWS4-HMAC-SHA256 Credential=%s/%s, SignedHeaders=%s, Signature=%s",
-		accessKey, credentialScope, strings.Join(signedHeaders, ";"), signature)
+		creds.AccessKeyID, credentialScope, strings.Join(signedHeaders, ";"), signature)
 	req.Header.Set("Authorization", auth)
 }
 

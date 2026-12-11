@@ -321,7 +321,7 @@ Brief double-fetch on concurrent expiry is acceptable. Implements `InvalidatingT
 
 ### AWS Bedrock Auth
 
-Bedrock implements SigV4 signing without any AWS SDK dependency. Credentials are resolved from environment variables (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `AWS_REGION`/`AWS_DEFAULT_REGION`). Alternatively, `AWS_BEARER_TOKEN_BEDROCK` bypasses SigV4 entirely with Bearer token auth. Cross-region fallback retries with `us.` prefix on model ID mismatch errors.
+Bedrock implements SigV4 signing without any AWS SDK dependency. Credentials are resolved from environment variables (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `AWS_REGION`/`AWS_DEFAULT_REGION`). Alternatively, `AWS_BEARER_TOKEN_BEDROCK` bypasses SigV4 entirely with Bearer token auth. For rotating credentials, `WithCredentialsProvider` supplies SigV4 credentials per request (the optional `provider/bedrock/awscreds` submodule adapts the AWS SDK credential chain). Precedence: bearer token, then credentials provider, then static keys. Cross-region fallback retries with `us.` prefix on model ID mismatch errors.
 
 ## Error Handling
 
@@ -369,7 +369,7 @@ When enabled via `WithPromptCaching(true)`, `applyCaching` copies messages (neve
 
 ## Design Principles
 
-1. **Minimal dependencies** — core runtime code requires only `golang.org/x/oauth2` for Vertex AI ADC (`go.uber.org/goleak` is test-only). Optional submodules (`observability/otel`) use separate `go.mod` files.
+1. **Minimal dependencies** — core runtime code requires only `golang.org/x/oauth2` for Vertex AI ADC (`go.uber.org/goleak` is test-only). Optional submodules (`observability/langfuse`, `observability/otel`, `provider/bedrock/awscreds`) use separate `go.mod` files.
 2. **Vercel AI SDK is the reference** — wire formats, option names, and behaviors match Vercel
 3. **No input mutation** — all functions copy slices/maps before modifying
 4. **Mutex-free network calls** — never hold a mutex during I/O

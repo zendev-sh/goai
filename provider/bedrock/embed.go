@@ -483,8 +483,9 @@ func decodeBinaryVector(s string) ([]float64, error) {
 
 // invokeModel sends a POST to the Bedrock InvokeModel endpoint and returns the raw response body.
 func (m *embeddingModel) invokeModel(ctx context.Context, jsonBody []byte) ([]byte, error) {
-	if m.opts.bearerToken == "" && (m.opts.accessKey == "" || m.opts.secretKey == "") {
-		return nil, errors.New("bedrock: AWS_BEARER_TOKEN_BEDROCK or AWS_ACCESS_KEY_ID + AWS_SECRET_ACCESS_KEY required")
+	auth := m.opts.auth()
+	if err := auth.check(); err != nil {
+		return nil, err
 	}
 
 	region := m.opts.region
@@ -510,10 +511,8 @@ func (m *embeddingModel) invokeModel(ctx context.Context, jsonBody []byte) ([]by
 		req.Header.Set(k, v)
 	}
 
-	if m.opts.bearerToken != "" {
-		req.Header.Set("Authorization", "Bearer "+m.opts.bearerToken)
-	} else {
-		signAWSSigV4(req, jsonBody, m.opts.accessKey, m.opts.secretKey, m.opts.sessionToken, region, "bedrock")
+	if err := auth.authorize(ctx, req, jsonBody, region); err != nil {
+		return nil, err
 	}
 
 	httpClient := m.opts.httpClient

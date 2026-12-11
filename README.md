@@ -60,7 +60,7 @@ Inspired by the [Vercel AI SDK](https://sdk.vercel.ai). The same clean abstracti
 - **Multi-agent orchestration**: For declarative YAML workflows on top of GoAI, see [zenflow](https://github.com/zendev-sh/zenflow)
 - **10 lifecycle hooks**: Observability (`OnRequest`, `OnResponse`, `OnToolCallStart`, `OnToolCall`, `OnStepFinish`, `OnFinish`, `OnPanic`) and interceptor (`OnBeforeToolExecute`, `OnAfterToolExecute`, `OnBeforeStep`) hooks for permission gates, secret scanning, output transformation, and loop control
 - **Retry/backoff**: Automatic retry with exponential backoff on retryable HTTP errors (429/5xx)
-- **Minimal dependencies**: Core depends on `golang.org/x/oauth2` and `github.com/coder/websocket` (realtime sessions; no transitive dependencies) + one indirect (`cloud.google.com/go/compute/metadata`). Optional `observability/otel` and `observability/langfuse` submodules each use their own separate `go.mod`.
+- **Minimal dependencies**: Core depends on `golang.org/x/oauth2` and `github.com/coder/websocket` (realtime sessions; no transitive dependencies) + one indirect (`cloud.google.com/go/compute/metadata`). Optional `observability/otel`, `observability/langfuse` and `provider/bedrock/awscreds` submodules each use their own separate `go.mod`.
 
 ## Performance vs Vercel AI SDK
 
@@ -462,7 +462,7 @@ result, err := goai.GenerateText(ctx, model, goai.WithPrompt("Hello"))
 | OpenAI     | `gpt-4o`, `o3`, `codex-*`                                    | `text-embedding-3-*`                                       | `gpt-image-1` | `OPENAI_API_KEY`, `OPENAI_BASE_URL`, TokenSource                                                   | Full | `provider/openai`     |
 | Anthropic  | `claude-*`                                                   | -                                                          | -             | `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`, TokenSource                                             | Full | `provider/anthropic`  |
 | Google     | `gemini-*`                                                   | `text-embedding-004`                                       | `imagen-*`    | `GOOGLE_GENERATIVE_AI_API_KEY` / `GEMINI_API_KEY`, TokenSource                                     | Full | `provider/google`     |
-| Bedrock    | `anthropic.*`, `meta.*`                                      | `titan-embed-*`, `cohere.embed-*`, `nova-2-*`, `marengo-*` | -             | AWS keys, `AWS_BEARER_TOKEN_BEDROCK`, `AWS_BEDROCK_BASE_URL`                                       | Full | `provider/bedrock`    |
+| Bedrock    | `anthropic.*`, `meta.*`                                      | `titan-embed-*`, `cohere.embed-*`, `nova-2-*`, `marengo-*` | -             | AWS keys, `WithCredentialsProvider`, `AWS_BEARER_TOKEN_BEDROCK`, `AWS_BEDROCK_BASE_URL`            | Full | `provider/bedrock`    |
 | Vertex     | `gemini-*`                                                   | `text-embedding-004`                                       | `imagen-*`    | TokenSource, ADC, or `GOOGLE_API_KEY` / `GEMINI_API_KEY` / `GOOGLE_GENERATIVE_AI_API_KEY` fallback | Unit | `provider/vertex`     |
 | Azure      | `gpt-4o`, `claude-*`                                         | -                                                          | via Azure     | `AZURE_OPENAI_API_KEY`, TokenSource                                                                | Full | `provider/azure`      |
 | OpenRouter | various                                                      | -                                                          | -             | `OPENROUTER_API_KEY`, TokenSource                                                                  | Unit | `provider/openrouter` |
@@ -591,6 +591,19 @@ model := bedrock.Chat("anthropic.claude-sonnet-4-6-v1:0",
 ```
 
 Auto-resolves `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION` from environment. Cross-region fallback retries with `us.` prefix on model ID mismatch errors.
+
+For rotating credentials (EKS Pod Identity, IRSA, ECS task roles, instance profiles, SSO), use `bedrock.WithCredentialsProvider`. The optional `provider/bedrock/awscreds` module (separate `go.mod`) adapts the AWS SDK for Go v2 credential chain:
+
+```go
+cfg, err := config.LoadDefaultConfig(ctx)
+if err != nil {
+	return err
+}
+model := bedrock.Chat("anthropic.claude-sonnet-4-6-v1:0",
+	bedrock.WithRegion(cfg.Region),
+	bedrock.WithCredentialsProvider(awscreds.New(cfg.Credentials)),
+)
+```
 
 ### Azure OpenAI
 
