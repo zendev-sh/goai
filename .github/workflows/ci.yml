@@ -34,6 +34,9 @@ jobs:
       - name: Test observability/otel
         run: cd observability/otel && go test -race -coverprofile=coverage-otel.out ./...
 
+      - name: Test provider/bedrock/awscreds
+        run: cd provider/bedrock/awscreds && go test -race -coverprofile=coverage-awscreds.out ./...
+
       - name: Coverage Summary
         run: |
           total=$(go tool cover -func=coverage.out | grep ^total | awk '{print $3}')
@@ -42,11 +45,13 @@ jobs:
           echo "Coverage (langfuse): $langfuse"
           otel=$(cd observability/otel && go tool cover -func=coverage-otel.out | grep ^total | awk '{print $3}')
           echo "Coverage (otel): $otel"
+          awscreds=$(cd provider/bedrock/awscreds && go tool cover -func=coverage-awscreds.out | grep ^total | awk '{print $3}')
+          echo "Coverage (awscreds): $awscreds"
 
       - name: Upload to Codecov
         uses: codecov/codecov-action@v5
         with:
-          files: coverage.out,observability/langfuse/coverage-langfuse.out,observability/otel/coverage-otel.out
+          files: coverage.out,observability/langfuse/coverage-langfuse.out,observability/otel/coverage-otel.out,provider/bedrock/awscreds/coverage-awscreds.out
           fail_ci_if_error: true
           skip_validation: true
           token: ${{ secrets.CODECOV_TOKEN }}

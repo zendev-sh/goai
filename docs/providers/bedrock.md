@@ -27,6 +27,51 @@ model := bedrock.Chat("anthropic.claude-sonnet-4-20250514-v1:0",
 
 The provider self-resolves credentials from standard AWS environment variables when not explicitly configured.
 
+### Dynamic Credentials
+
+Static keys are read once when the model is created. For credentials that rotate (EKS Pod Identity, IRSA, ECS task roles, EC2 instance profiles, SSO, assumed roles), pass a `CredentialsProvider`. It is called for every signed request, so it must cache and be safe for concurrent use.
+
+To use the AWS SDK for Go v2 default credential chain, use the optional `awscreds` module. It is a separate Go module, so the core `goai` module keeps no AWS SDK dependency:
+
+```bash
+go get github.com/zendev-sh/goai@latest github.com/zendev-sh/goai/provider/bedrock/awscreds@latest
+```
+
+```go
+import (
+    "github.com/aws/aws-sdk-go-v2/config"
+    "github.com/zendev-sh/goai/provider/bedrock"
+    "github.com/zendev-sh/goai/provider/bedrock/awscreds"
+)
+
+cfg, err := config.LoadDefaultConfig(ctx)
+if err != nil {
+    return err
+}
+model := bedrock.Chat("anthropic.claude-sonnet-4-20250514-v1:0",
+    bedrock.WithRegion(cfg.Region),
+    bedrock.WithCredentialsProvider(awscreds.New(cfg.Credentials)),
+)
+```
+
+Any other source works through `CredentialsProviderFunc`:
+
+```go
+model := bedrock.Chat("anthropic.claude-sonnet-4-20250514-v1:0",
+    bedrock.WithCredentialsProvider(bedrock.CredentialsProviderFunc(
+        func(ctx context.Context) (bedrock.Credentials, error) {
+            c, err := myCredentialSource.Get(ctx)
+            return bedrock.Credentials{
+                AccessKeyID:     c.AccessKeyID,
+                SecretAccessKey: c.SecretAccessKey,
+                SessionToken:    c.SessionToken,
+            }, err
+        })),
+)
+```
+
+Precedence: bearer token (`WithBearerToken` / `AWS_BEARER_TOKEN_BEDROCK`), then `WithCredentialsProvider`, then static keys (`WithAccessKey` / `AWS_ACCESS_KEY_ID`). The same options apply to `Chat`, `AnthropicChat` and `Embedding`.
+
 ## Models
 
 Bedrock supports models from multiple providers. Use the Bedrock model ID format.
@@ -160,6 +205,7 @@ result, err := goai.GenerateText(ctx, model,
 | `WithSecretKey(k)` | `string` | AWS secret access key. Falls back to `AWS_SECRET_ACCESS_KEY`. |
 | `WithSessionToken(t)` | `string` | AWS session token for temporary credentials. Falls back to `AWS_SESSION_TOKEN`. |
 | `WithBearerToken(t)` | `string` | Bearer token auth, bypasses SigV4. Falls back to `AWS_BEARER_TOKEN_BEDROCK`. |
+| `WithCredentialsProvider(p)` | `CredentialsProvider` | Dynamic SigV4 credentials, retrieved per request. Overrides static keys. See [Dynamic Credentials](#dynamic-credentials). |
 | `WithBaseURL(url)` | `string` | Override endpoint URL. Falls back to `AWS_BEDROCK_BASE_URL`. |
 | `WithHeaders(h)` | `map[string]string` | Additional HTTP headers. |
 | `WithHTTPClient(c)` | `*http.Client` | Custom HTTP client. |

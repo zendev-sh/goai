@@ -445,7 +445,7 @@ func TestBedrockAnthropicTransport_ReplayRewrittenBody(t *testing.T) {
 		}
 		return string(b)
 	}
-	transport := &bedrockAnthropicTransport{bearerToken: "test", base: roundTripperFunc(func(r *http.Request) (*http.Response, error) {
+	transport := &bedrockAnthropicTransport{auth: auth{bearerToken: "test"}, base: roundTripperFunc(func(r *http.Request) (*http.Response, error) {
 		replay, err := r.GetBody()
 		if err != nil {
 			t.Fatal(err)

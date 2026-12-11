@@ -80,7 +80,7 @@ If you see a response from the model, the installation is working.
 
 The only external runtime dependency in the core module is `golang.org/x/oauth2`, used by the Vertex AI provider for Application Default Credentials. The module also uses `go.uber.org/goleak` in tests; all other provider runtime code uses the standard library.
 
-The optional `observability/otel` submodule has its own `go.mod` with OpenTelemetry SDK dependencies. It is not pulled into your project unless you explicitly import it.
+The optional `observability/otel` submodule has its own `go.mod` with OpenTelemetry SDK dependencies, and the optional `provider/bedrock/awscreds` submodule has its own `go.mod` with AWS SDK dependencies. Neither is pulled into your project unless you explicitly import it.
 
 ## Frequently Asked Questions
 
