@@ -923,6 +923,10 @@ func parseSSE(ctx context.Context, body io.Reader, out chan<- provider.StreamChu
 	var usage provider.Usage
 	var responseMeta provider.ResponseMetadata
 	var callIndex int
+	// finishReason is the last mapped finishReason. ChunkFinish carries it too:
+	// consumers take ChunkFinish's reason as final, so an empty one there would
+	// erase the reason already sent on ChunkStepFinish.
+	var finishReason provider.FinishReason
 
 	for data, ok := sseScanner.Next(); ok; data, ok = sseScanner.Next() {
 
@@ -1062,6 +1066,7 @@ func parseSSE(ctx context.Context, body io.Reader, out chan<- provider.StreamChu
 			if fr == provider.FinishStop && callIndex > 0 {
 				fr = provider.FinishToolCalls
 			}
+			finishReason = fr
 			if !provider.TrySend(ctx, out, provider.StreamChunk{
 				Type:         provider.ChunkStepFinish,
 				FinishReason: fr,
@@ -1080,9 +1085,10 @@ func parseSSE(ctx context.Context, body io.Reader, out chan<- provider.StreamChu
 	// Send final finish chunk only on clean stream completion.
 	usage.TotalTokens = usage.InputTokens + usage.OutputTokens + usage.ReasoningTokens
 	provider.TrySend(ctx, out, provider.StreamChunk{ // terminal send
-		Type:     provider.ChunkFinish,
-		Usage:    usage,
-		Response: responseMeta,
+		Type:         provider.ChunkFinish,
+		FinishReason: finishReason,
+		Usage:        usage,
+		Response:     responseMeta,
 	})
 }
 

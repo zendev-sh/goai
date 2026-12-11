@@ -506,6 +506,10 @@ func ParseStream(ctx context.Context, scanner *sse.Scanner, out chan<- provider.
 	var citations []string
 	var citationsSize int64
 	var reasoningDetails reasoningDetailsAccumulator
+	// finishReason is the last mapped finish_reason. ChunkFinish carries it too:
+	// consumers take ChunkFinish's reason as final, so an empty one there would
+	// erase the reason already sent on ChunkStepFinish.
+	var finishReason provider.FinishReason
 
 	for {
 		data, ok := scanner.Next()
@@ -740,9 +744,10 @@ func ParseStream(ctx context.Context, scanner *sse.Scanner, out chan<- provider.
 					delete(activeTools, idx)
 				}
 			}
+			finishReason = mapFinishReason(choice.FinishReason)
 			if !provider.TrySend(ctx, out, provider.StreamChunk{
 				Type:         provider.ChunkStepFinish,
-				FinishReason: mapFinishReason(choice.FinishReason),
+				FinishReason: finishReason,
 			}) {
 				return
 			}
@@ -808,9 +813,10 @@ func ParseStream(ctx context.Context, scanner *sse.Scanner, out chan<- provider.
 		}
 	}
 	chunk := provider.StreamChunk{
-		Type:     provider.ChunkFinish,
-		Usage:    usage,
-		Response: responseMeta,
+		Type:         provider.ChunkFinish,
+		FinishReason: finishReason,
+		Usage:        usage,
+		Response:     responseMeta,
 	}
 	if len(providerMeta) > 0 || len(citations) > 0 {
 		if chunk.Metadata == nil {
