@@ -177,6 +177,7 @@ export default defineConfig({
                 { text: 'CloudGPU', link: '/providers/cloudgpu' },
                 { text: 'cheapaimodel', link: '/providers/cheapaimodel' },
                 { text: 'MartLLM', link: '/providers/martllm' },
+                { text: 'Atlara', link: '/providers/atlara' },
               ],
             },
             {
