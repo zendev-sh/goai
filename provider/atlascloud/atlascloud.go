@@ -2,7 +2,7 @@
 //
 // Atlas Cloud serves an OpenAI-compatible Chat Completions API at
 // https://api.atlascloud.ai/v1 with models from DeepSeek, Moonshot, Zhipu,
-// Qwen and others behind one key. See https://www.atlascloud.ai/docs.
+// Qwen and others behind one key. See https://www.atlascloud.ai/docs?utm_source=github&utm_medium=link&utm_campaign=goai.
 package atlascloud
 
 import (

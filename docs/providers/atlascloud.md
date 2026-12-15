@@ -5,7 +5,7 @@ description: "Use DeepSeek, Kimi, GLM and Qwen models through the Atlas Cloud Op
 
 # Atlas Cloud
 
-[Atlas Cloud](https://www.atlascloud.ai/) provides an OpenAI-compatible Chat Completions API at `https://api.atlascloud.ai/v1`. One API key gives access to models from DeepSeek, Moonshot (Kimi), Zhipu (GLM), Qwen and others.
+[Atlas Cloud](https://www.atlascloud.ai/?utm_source=github&utm_medium=link&utm_campaign=goai) provides an OpenAI-compatible Chat Completions API at `https://api.atlascloud.ai/v1`. One API key gives access to models from DeepSeek, Moonshot (Kimi), Zhipu (GLM), Qwen and others.
 
 ## Setup
 
@@ -17,7 +17,7 @@ go get github.com/zendev-sh/goai@latest
 import "github.com/zendev-sh/goai/provider/atlascloud"
 ```
 
-Set the `ATLASCLOUD_API_KEY` environment variable, or pass `WithAPIKey()` directly. API docs: [atlascloud.ai/docs](https://www.atlascloud.ai/docs). Keys: [console.atlascloud.ai/api-keys](https://console.atlascloud.ai/api-keys).
+Set the `ATLASCLOUD_API_KEY` environment variable, or pass `WithAPIKey()` directly. API docs: [atlascloud.ai/docs](https://www.atlascloud.ai/docs?utm_source=github&utm_medium=link&utm_campaign=goai). Keys: [console.atlascloud.ai/api-keys](https://console.atlascloud.ai/api-keys?utm_source=github&utm_medium=link&utm_campaign=goai).
 
 ## Models
 
