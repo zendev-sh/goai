@@ -57,6 +57,7 @@ Most use the shared `internal/openaicompat` codec (some wrappers delegate via `p
 | [CloudGPU](cloudgpu.md)     | `cloudgpu.app/v1`   | `CLOUDGPU_API_KEY`, `CLOUDGPU_BASE_URL`       |
 | [cheapaimodel](cheapaimodel.md) | `api.cheapaimodel.ai/v1` | `CHEAPAIMODEL_API_KEY`, `CHEAPAIMODEL_BASE_URL` |
 | [MartLLM](martllm.md)       | `api.martllm.com/v1` | `MARTLLM_API_KEY`, `MARTLLM_BASE_URL`        |
+| [Atlas Cloud](atlascloud.md) | `api.atlascloud.ai/v1` | `ATLASCLOUD_API_KEY`, `ATLASCLOUD_BASE_URL` |
 
 ## Local / Custom
 
