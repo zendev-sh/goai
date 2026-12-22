@@ -38,14 +38,14 @@ var schemaCache sync.Map
 //   - json:"name" for field naming, json:"-" to skip
 //   - jsonschema:"description=...,enum=a|b|c" for descriptions and enums
 //
-// Results are cached: repeated calls with the same T return a cached value.
+// Results are cached by type. Each call returns its own copy.
 // The cache is bypassed when schemaMarshalFunc has been replaced (test-only).
 func SchemaFrom[T any]() json.RawMessage {
 	t := reflect.TypeFor[T]()
 	useCache := schemaMarshalFuncIsDefault()
 	if useCache {
 		if cached, ok := schemaCache.Load(t); ok {
-			return cached.(json.RawMessage)
+			return json.RawMessage(cached.(string))
 		}
 	}
 	// Unwrap pointer types.
@@ -61,7 +61,7 @@ func SchemaFrom[T any]() json.RawMessage {
 		panic(fmt.Sprintf("goai: SchemaFrom marshal failed (bug in typeToSchema): %v", err))
 	}
 	if useCache {
-		schemaCache.Store(t, json.RawMessage(data))
+		schemaCache.Store(t, string(data))
 	}
 	return data
 }
