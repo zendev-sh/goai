@@ -729,6 +729,25 @@ func TestSchemaFrom_CacheReturnsSameValue(t *testing.T) {
 	}
 }
 
+func TestSchemaFrom_CacheIsolatedFromCaller(t *testing.T) {
+	type Record struct {
+		Name string `json:"name"`
+	}
+
+	first := SchemaFrom[Record]()
+	want := string(first)
+	first[0] = '['
+	second := SchemaFrom[Record]()
+	if string(second) != want {
+		t.Fatalf("modifying the first result changed the cached schema: %s", second)
+	}
+
+	second[0] = '['
+	if third := SchemaFrom[Record](); string(third) != want {
+		t.Fatalf("modifying a cache hit changed the cached schema: %s", third)
+	}
+}
+
 func TestSchemaFrom_MarshalFailurePanics(t *testing.T) {
 	// Inject a failing marshal function to cover the panic path.
 	orig := schemaMarshalFunc
