@@ -255,6 +255,23 @@ func TestHasDefaultResponseFormat_GPTImage2(t *testing.T) {
 	}
 }
 
+func TestHasDefaultResponseFormat_CurrentGPTImageModels(t *testing.T) {
+	for _, model := range []string{
+		"gpt-image-2.5-sunburst", "gpt-image-2.5-flare",
+		"gpt-image-2.5-sunburst-2026-09-08", "gpt-image-2.6-sunburst",
+		"gpt-image-2.6-flare", "chatgpt-image-latest",
+	} {
+		if !hasDefaultResponseFormat(model) {
+			t.Errorf("hasDefaultResponseFormat(%q) = false, want true", model)
+		}
+	}
+	for _, model := range []string{"dall-e-3", "dall-e-2"} {
+		if hasDefaultResponseFormat(model) {
+			t.Errorf("hasDefaultResponseFormat(%q) = true, want false", model)
+		}
+	}
+}
+
 // Request direction: full golden body for gpt-image-2 — no response_format.
 func TestImage_GPTImage2_GoldenRequest(t *testing.T) {
 	encoded := base64.StdEncoding.EncodeToString([]byte("img"))

@@ -335,7 +335,8 @@ func WithInputImageMask(mask ImageGenerationMask) ImageGenerationOption {
 	return func(c *imageGenerationConfig) { c.InputImageMask = &mask }
 }
 
-// WithImageModel sets the image generation model (default: "gpt-image-1").
+// WithImageModel sets the image generation model (for example "gpt-image-2.5-sunburst").
+// When unset, the model is left to the API.
 func WithImageModel(model string) ImageGenerationOption {
 	return func(c *imageGenerationConfig) { c.Model = model }
 }
