@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"strings"
 
 	"github.com/zendev-sh/goai"
 	"github.com/zendev-sh/goai/internal/httpc"
@@ -95,7 +96,7 @@ func (m *imageModel) DoGenerate(ctx context.Context, params provider.ImageParams
 	if params.N > 0 {
 		body["n"] = params.N
 	}
-	// gpt-image-1/1.5 default to b64_json; older models (dall-e-3) need it explicit.
+	// GPT Image models default to b64_json; older models (dall-e-3) need it explicit.
 	// Matches Vercel AI SDK's hasDefaultResponseFormat set.
 	if !hasDefaultResponseFormat(m.id) {
 		body["response_format"] = "b64_json"
@@ -219,15 +220,13 @@ func detectMediaType(outputFormat string, _ string) string {
 
 // hasDefaultResponseFormat returns true for models that default to b64_json
 // and reject an explicit response_format parameter.
-// Matches Vercel AI SDK's hasDefaultResponseFormat set.
+// Every GPT Image model (gpt-image-*, including dated snapshots and the
+// gpt-image-2.5 / 2.6 families) and chatgpt-image-* behaves this way, so match
+// by prefix rather than a fixed list that goes stale with each release.
+// Matches the Vercel AI SDK, which uses the same prefixes.
 func hasDefaultResponseFormat(modelID string) bool {
-	switch modelID {
-	case "gpt-image-1", "gpt-image-1-mini", "gpt-image-1.5",
-		"gpt-image-2", "gpt-image-2-2026-04-21":
-		return true
-	default:
-		return false
-	}
+	return strings.HasPrefix(modelID, "gpt-image-") ||
+		strings.HasPrefix(modelID, "chatgpt-image-")
 }
 
 func (m *imageModel) resolveToken(ctx context.Context) (string, error) {
