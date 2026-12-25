@@ -1,11 +1,11 @@
 ---
 title: MartLLM Provider
-description: "Use OpenAI, Anthropic, Google, DeepSeek, Qwen, GLM and Kimi models through the MartLLM OpenAI-compatible API in Go with GoAI, with chat, streaming and tool calling."
+description: "Use Google, DeepSeek, Qwen, GLM and Kimi models through the MartLLM OpenAI-compatible API in Go with GoAI, with chat, streaming and tool calling."
 ---
 
 # MartLLM
 
-[MartLLM](https://martllm.com/) provides an OpenAI-compatible Chat Completions API at `https://api.martllm.com/v1`. One API key gives access to models from OpenAI, Anthropic, Google, DeepSeek, Qwen, GLM, Kimi and others, usually below list price. Live per-model prices: [martllm.com/models](https://martllm.com/models).
+[MartLLM](https://martllm.com/) provides an OpenAI-compatible Chat Completions API at `https://api.martllm.com/v1`. One API key gives access to models from Google, DeepSeek, Qwen, GLM, Kimi and others, usually below list price. Live per-model prices: [martllm.com/models](https://martllm.com/models).
 
 ## Setup
 
@@ -24,8 +24,8 @@ Set the `MARTLLM_API_KEY` environment variable, or pass `WithAPIKey()` directly.
 Model IDs carry a vendor prefix:
 
 - `deepseek/deepseek-v4.1-flash`
-- `openai/gpt-5.4-mini`
-- `anthropic/claude-sonnet-4.6`
+- `google/gemini-3.7-flash`
+- `deepseek/deepseek-v4-pro`
 - `qwen/qwen3.7-plus`
 - `z-ai/glm-5.3-flash`
 - `moonshotai/kimi-k3`
