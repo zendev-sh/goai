@@ -43,7 +43,7 @@ Inspired by the [Vercel AI SDK](https://sdk.vercel.ai). The same clean abstracti
 ## Features
 
 - **8 core functions**: `GenerateText`, `StreamText`, `GenerateObject[T]`, `StreamObject[T]`, `Embed`, `EmbedMany`, `GenerateImage`, `GenerateVideo`
-- **25+ providers**: OpenAI, Anthropic, Google, Bedrock, Azure, Vertex, Mistral, xAI, Groq, Cohere, DeepSeek, MiniMax, Fireworks, Together, DeepInfra, OpenRouter, Requesty, Perplexity, Cerebras, Ollama, vLLM, RunPod, Runcrate, Cloudflare Workers AI, FPT Smart Cloud, NVIDIA NIM, Heabsy, Opper, Cheaper Inference, CloudGPU, cheapaimodel, MartLLM, llama.cpp, + generic OpenAI-compatible
+- **25+ providers**: OpenAI, Anthropic, Google, Bedrock, Azure, Vertex, Mistral, xAI, Groq, Cohere, DeepSeek, MiniMax, Fireworks, Together, DeepInfra, OpenRouter, Requesty, Perplexity, Cerebras, Ollama, vLLM, RunPod, Runcrate, Cloudflare Workers AI, FPT Smart Cloud, NVIDIA NIM, Heabsy, Opper, Cheaper Inference, CloudGPU, cheapaimodel, MartLLM, Sidehop, llama.cpp, + generic OpenAI-compatible
 - **Auto tool loop**: Define tools with `Execute` handlers, set `MaxSteps` for `GenerateText` and `StreamText`
 - **Structured output**: `GenerateObject[T]` auto-generates JSON Schema from Go types via reflection
 - **Streaming**: Real-time text and partial object streaming via channels
@@ -492,6 +492,7 @@ result, err := goai.GenerateText(ctx, model, goai.WithPrompt("Hello"))
 | CloudGPU   | bare model IDs (e.g. `deepseek-v4.1-flash`)                  | -                                                          | -             | `CLOUDGPU_API_KEY`, `CLOUDGPU_BASE_URL`, TokenSource                                               | Unit | `provider/cloudgpu`   |
 | cheapaimodel | bare model IDs (e.g. `deepseek-v4-1-flash`)                   | -                                                          | -             | `CHEAPAIMODEL_API_KEY`, `CHEAPAIMODEL_BASE_URL`, TokenSource                                       | Unit | `provider/cheapaimodel` |
 | MartLLM    | vendor-prefixed IDs (e.g. `deepseek/deepseek-v4.1-flash`)    | -                                                          | -             | `MARTLLM_API_KEY`, `MARTLLM_BASE_URL`, TokenSource                                                 | Unit | `provider/martllm`    |
+| Sidehop    | bare model IDs (e.g. `glm-5.3`)                              | -                                                          | -             | `SIDEHOP_API_KEY`, `SIDEHOP_BASE_URL`, TokenSource                                                 | Unit | `provider/sidehop`    |
 | Compat     | any OpenAI-compatible                                        | any                                                        | -             | configurable                                                                                       | Unit | `provider/compat`     |
 
 **E2E column**: "Full" = tested with real API calls. "Unit" = tested with mock HTTP servers (100% coverage).
@@ -889,9 +890,9 @@ goai/                       # Core SDK
 │   ├── cohere/             # Cohere (Chat v2 + Embed)
 │   ├── minimax/            # MiniMax (Anthropic-compatible API)
 │   ├── compat/             # Generic OpenAI-compatible
-│   	└── ...                 # 24 OpenAI-compatible provider implementation files
+│   	└── ...                 # 26 OpenAI-compatible provider implementation files
 ├── internal/
-│   ├── openaicompat/       # Shared codec for 24 OpenAI-compatible provider implementation files
+│   ├── openaicompat/       # Shared codec for 26 OpenAI-compatible provider implementation files
 │   ├── gemini/             # Schema sanitization (Vertex, Google)
 │   ├── sse/                # SSE line parser
 │   └── httpc/              # HTTP utilities
