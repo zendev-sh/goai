@@ -1,8 +1,8 @@
 // Package martllm provides a MartLLM language model implementation for GoAI.
 //
 // MartLLM serves an OpenAI-compatible Chat Completions API at
-// https://api.martllm.com/v1 with models from OpenAI, Anthropic, Google,
-// DeepSeek, Qwen, GLM, Kimi and others behind one key. See
+// https://api.martllm.com/v1 with models from Google, DeepSeek, Qwen,
+// GLM, Kimi and others behind one key. See
 // https://martllm.com/docs/quickstart.
 package martllm
 
@@ -54,7 +54,7 @@ func WithHTTPClient(c *http.Client) Option {
 // Chat creates a MartLLM language model for the given model ID.
 //
 // Model IDs carry a vendor prefix, such as "deepseek/deepseek-v4.1-flash",
-// "openai/gpt-5.4-mini" or "anthropic/claude-sonnet-4.6". The API key is read from MARTLLM_API_KEY unless
+// "google/gemini-3.7-flash" or "deepseek/deepseek-v4-pro". The API key is read from MARTLLM_API_KEY unless
 // WithAPIKey or WithTokenSource is set, and MARTLLM_BASE_URL overrides the
 // default endpoint unless WithBaseURL is set.
 func Chat(modelID string, opts ...Option) provider.LanguageModel {
