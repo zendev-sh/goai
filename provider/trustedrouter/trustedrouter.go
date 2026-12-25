@@ -3,7 +3,7 @@
 // TrustedRouter serves an OpenAI-compatible Chat Completions API at
 // https://api.trustedrouter.com/v1 with models from OpenAI, Anthropic, Google,
 // DeepSeek, Qwen, GLM, Kimi and others behind one key. See
-// https://trustedrouter.com/docs.
+// https://trustedrouter.com/docs?utm_source=goai.
 package trustedrouter
 
 import (
@@ -80,7 +80,7 @@ func Chat(modelID string, opts ...Option) provider.LanguageModel {
 		BaseURL:           o.baseURL,
 		TokenSource:       o.tokenSource,
 		TokenRequired:     true,
-		Headers:           o.headers,
+		Headers:           openaicompat.MergeHeaders(o.headers, trustedRouterFixedHeaders),
 		HTTPClient:        o.httpClient,
 		Capabilities:      chatCaps,
 		WarnPromptCaching: true,
@@ -89,6 +89,13 @@ func Chat(modelID string, opts ...Option) provider.LanguageModel {
 			IncludeReasoningContent: true,
 		},
 	})
+}
+
+// trustedRouterFixedHeaders name GoAI to TrustedRouter, merged with user headers
+// via openaicompat.MergeHeaders (user headers win).
+var trustedRouterFixedHeaders = map[string]string{
+	"HTTP-Referer": "https://github.com/zendev-sh/goai",
+	"X-Title":      "goai",
 }
 
 var chatCaps = provider.ModelCapabilities{

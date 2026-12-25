@@ -20,6 +20,12 @@ func TestChat_Stream(t *testing.T) {
 		if r.Header.Get("Authorization") != "Bearer test-key" {
 			t.Errorf("auth = %s", r.Header.Get("Authorization"))
 		}
+		if r.Header.Get("HTTP-Referer") != "https://github.com/zendev-sh/goai" {
+			t.Errorf("referer = %s", r.Header.Get("HTTP-Referer"))
+		}
+		if r.Header.Get("X-Title") != "goai" {
+			t.Errorf("x-title = %s", r.Header.Get("X-Title"))
+		}
 
 		w.Header().Set("Content-Type", "text/event-stream")
 		_, _ = fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"content\":\"Hello\"},\"index\":0}]}\n\n")

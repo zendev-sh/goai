@@ -5,7 +5,7 @@ description: "Use OpenAI, Anthropic, Google, DeepSeek, Qwen, GLM and Kimi models
 
 # TrustedRouter
 
-[TrustedRouter](https://trustedrouter.com/) provides an OpenAI-compatible Chat Completions API at `https://api.trustedrouter.com/v1`. One API key gives access to models from OpenAI, Anthropic, Google, DeepSeek, Qwen, GLM, Kimi and others, and the gateway runs in an attested enclave ([docs](https://trustedrouter.com/docs)).
+[TrustedRouter](https://trustedrouter.com/?utm_source=goai) provides an OpenAI-compatible Chat Completions API at `https://api.trustedrouter.com/v1`. One API key gives access to models from OpenAI, Anthropic, Google, DeepSeek, Qwen, GLM, Kimi and others, and the gateway runs in an attested enclave ([docs](https://trustedrouter.com/docs?utm_source=goai)).
 
 ## Setup
 
@@ -17,7 +17,7 @@ go get github.com/zendev-sh/goai@latest
 import "github.com/zendev-sh/goai/provider/trustedrouter"
 ```
 
-Set the `TRUSTEDROUTER_API_KEY` environment variable, or pass `WithAPIKey()` directly. API docs: [trustedrouter.com/docs](https://trustedrouter.com/docs). Keys: [trustedrouter.com/console/api-keys](https://trustedrouter.com/console/api-keys).
+Set the `TRUSTEDROUTER_API_KEY` environment variable, or pass `WithAPIKey()` directly. API docs: [trustedrouter.com/docs](https://trustedrouter.com/docs?utm_source=goai). Keys: [trustedrouter.com/console/api-keys](https://trustedrouter.com/console/api-keys?utm_source=goai).
 
 ## Models
 
@@ -63,5 +63,6 @@ fmt.Println(result.Text)
 
 - Declares text-only chat capability with tool calling.
 - Reasoning from earlier assistant turns is sent back as `reasoning_content`, and streaming requests set `stream_options.include_usage` so the final chunk carries token usage.
+- Sends `HTTP-Referer` and `X-Title: goai` headers, which `WithHeaders` can override.
 - The package provides `Chat` only. The catalog also lists embedding, image, video and speech models, which this provider does not wrap.
 - Environment variable `TRUSTEDROUTER_BASE_URL` can override the default endpoint.
