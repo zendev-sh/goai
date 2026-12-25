@@ -2,14 +2,33 @@
 package perplexity
 
 import (
+	"maps"
 	"net/http"
+	"net/url"
 	"os"
+	"strings"
 
 	"github.com/zendev-sh/goai/internal/openaicompat"
 	"github.com/zendev-sh/goai/provider"
 )
 
 const defaultBaseURL = "https://api.perplexity.ai"
+
+func withDefaultHeaders(baseURL string, headers map[string]string) map[string]string {
+	u, err := url.Parse(baseURL)
+	if err != nil || !strings.EqualFold(u.Hostname(), "api.perplexity.ai") {
+		return headers
+	}
+	for k := range headers {
+		if strings.EqualFold(k, "X-Pplx-Integration") {
+			return headers
+		}
+	}
+	out := make(map[string]string, len(headers)+1)
+	maps.Copy(out, headers)
+	out["X-Pplx-Integration"] = "goai"
+	return out
+}
 
 // Option configures the perplexity provider.
 type Option func(*options)
@@ -68,7 +87,7 @@ func Chat(modelID string, opts ...Option) provider.LanguageModel {
 		BaseURL:           o.baseURL,
 		TokenSource:       o.tokenSource,
 		TokenRequired:     true,
-		Headers:           o.headers,
+		Headers:           withDefaultHeaders(o.baseURL, o.headers),
 		HTTPClient:        o.httpClient,
 		Capabilities:      chatCaps,
 		WarnPromptCaching: true,
