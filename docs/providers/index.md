@@ -57,6 +57,7 @@ Most use the shared `internal/openaicompat` codec (some wrappers delegate via `p
 | [CloudGPU](cloudgpu.md)     | `cloudgpu.app/v1`   | `CLOUDGPU_API_KEY`, `CLOUDGPU_BASE_URL`       |
 | [cheapaimodel](cheapaimodel.md) | `api.cheapaimodel.ai/v1` | `CHEAPAIMODEL_API_KEY`, `CHEAPAIMODEL_BASE_URL` |
 | [MartLLM](martllm.md)       | `api.martllm.com/v1` | `MARTLLM_API_KEY`, `MARTLLM_BASE_URL`        |
+| [Sidehop](sidehop.md)       | `api.sidehop.com/v1` | `SIDEHOP_API_KEY`, `SIDEHOP_BASE_URL`        |
 
 ## Local / Custom
 
