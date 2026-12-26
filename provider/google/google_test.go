@@ -501,6 +501,44 @@ func TestChat_Generate_TextResponse(t *testing.T) {
 	}
 }
 
+func TestChat_Generate_DeepToolResult(t *testing.T) {
+	// A small accessibility tree can exceed the nesting limit of Gemini's
+	// protobuf Struct. Preserve the exact JSON, including large integer IDs.
+	tree := strings.Repeat(`{"children":[`, 21) + `{"id": 9007199254740993}` + strings.Repeat(`]}`, 21)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Contents []struct{ Parts []map[string]any }
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Error(err)
+			return
+		}
+		want := []map[string]any{{"functionResponse": map[string]any{
+			"name": "inspect", "id": "call-1", "response": map[string]any{"result": tree},
+		}}}
+		if len(req.Contents) != 2 || !reflect.DeepEqual(req.Contents[1].Parts, want) {
+			t.Errorf("expected the original tree as text in call-1, got %v", req.Contents)
+		}
+		_, _ = fmt.Fprint(w, `{"candidates":[{"content":{"parts":[{"text":"ok"}]},"finishReason":"STOP"}]}`)
+	}))
+	defer server.Close()
+
+	model := Chat("gemini-2.5-flash", WithAPIKey("test-key"), WithBaseURL(server.URL))
+	_, err := model.DoGenerate(t.Context(), provider.GenerateParams{
+		Messages: []provider.Message{
+			{Role: provider.RoleAssistant, Content: []provider.Part{
+				{Type: provider.PartToolCall, ToolCallID: "call-1", ToolName: "inspect", ToolInput: json.RawMessage(`{}`)},
+			}},
+			{Role: provider.RoleTool, Content: []provider.Part{
+				{Type: provider.PartToolResult, ToolCallID: "call-1", ToolName: "inspect", ToolOutput: tree},
+			}},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestChat_Generate_ToolCall(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -809,6 +847,39 @@ func TestConvertMessages_ToolResultNonObject(t *testing.T) {
 	}
 	if resp["result"] != "just a string" {
 		t.Errorf("response.result = %v, want 'just a string'", resp["result"])
+	}
+}
+
+func TestConvertMessages_ToolResultDepth(t *testing.T) {
+	// Count containers in the tool output, excluding the response wrapper.
+	arrays := strings.Repeat("[", 12) + "true" + strings.Repeat("]", 12)
+	objects := strings.Repeat(`{"x":`, 12) + "0" + strings.Repeat("}", 12)
+	brackets := `{"note":"[[[[[[[[[[[[[[[[[[[[[[[[[[["}`
+	for _, tc := range []struct {
+		name, output, want string
+	}{
+		{"array at limit", arrays, `{"result":` + arrays + `}`},
+		{"object at limit", objects, objects},
+		{"deep array", "[" + arrays + "]", fmt.Sprintf(`{"result":%q}`, "["+arrays+"]")},
+		{"deep object in array", "[" + objects + "]", fmt.Sprintf(`{"result":%q}`, "["+objects+"]")},
+		{"brackets in string", brackets, brackets},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			msgs := convertMessages([]provider.Message{
+				{Role: provider.RoleTool, Content: []provider.Part{
+					{Type: provider.PartToolResult, ToolName: "read", ToolOutput: tc.output},
+				}},
+			})
+			parts := msgs[0]["parts"].([]map[string]any)
+			fr := parts[0]["functionResponse"].(map[string]any)
+			got, err := json.Marshal(fr["response"])
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != tc.want {
+				t.Errorf("response = %s, want %s", got, tc.want)
+			}
+		})
 	}
 }
 

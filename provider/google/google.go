@@ -565,6 +565,34 @@ func (m *chatModel) buildRequest(params provider.GenerateParams) (geminiRequestB
 
 // --- Message conversion ---
 
+// Each JSON container can expand to several nested protobuf messages in
+// Gemini's Struct. Leave headroom for the surrounding request (#242).
+const maxToolResultDepth = 12
+
+func toolResultTooDeep(value any, remaining int) bool {
+	switch v := value.(type) {
+	case map[string]any:
+		if remaining == 0 {
+			return true
+		}
+		for _, child := range v {
+			if toolResultTooDeep(child, remaining-1) {
+				return true
+			}
+		}
+	case []any:
+		if remaining == 0 {
+			return true
+		}
+		for _, child := range v {
+			if toolResultTooDeep(child, remaining-1) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func convertMessages(msgs []provider.Message) []map[string]any {
 	result := make([]map[string]any, 0, len(msgs))
 	lastWasTool := false
@@ -677,7 +705,9 @@ func convertMessages(msgs []provider.Message) []map[string]any {
 			case provider.PartToolResult:
 				// Gemini requires functionResponse.response to be an object.
 				var response any
-				if err := json.Unmarshal([]byte(part.ToolOutput), &response); err != nil {
+				err := json.Unmarshal([]byte(part.ToolOutput), &response)
+				if err != nil || toolResultTooDeep(response, maxToolResultDepth) {
+					// Keep the original text so deep results survive without truncation.
 					response = map[string]any{"result": part.ToolOutput}
 				}
 				// Wrap non-object types.
