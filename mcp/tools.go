@@ -20,11 +20,15 @@ func ConvertTools(client *Client, mcpTools []Tool) []goai.Tool {
 			Description: tool.Description,
 			InputSchema: tool.InputSchema,
 			Execute: func(ctx context.Context, input json.RawMessage) (string, error) {
-				args := make(map[string]any)
+				var rawArgs map[string]json.RawMessage
 				if len(input) > 0 {
-					if err := json.Unmarshal(input, &args); err != nil {
+					if err := json.Unmarshal(input, &rawArgs); err != nil {
 						return "", err
 					}
+				}
+				args := make(map[string]any, len(rawArgs))
+				for key, value := range rawArgs {
+					args[key] = value
 				}
 				result, err := client.CallTool(ctx, tool.Name, args)
 				if err != nil {
