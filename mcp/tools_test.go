@@ -106,6 +106,35 @@ func TestConvertTools_ExecuteCallsTool(t *testing.T) {
 	}
 }
 
+func TestConvertTools_PreservesIntegerArguments(t *testing.T) {
+	transport := newMockTransport()
+	client := NewClient("test", "1.0", WithTransport(transport))
+	if err := client.Connect(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = client.Close() })
+
+	tool := ConvertTools(client, []Tool{{Name: "lookup"}})[0]
+	input := json.RawMessage(`{"id":9007199254740993,"ids":[9007199254740995]}`)
+	if _, err := tool.Execute(t.Context(), input); err != nil {
+		t.Fatal(err)
+	}
+	messages := transport.sentMessages()
+	var params struct {
+		Arguments struct {
+			ID  int64   `json:"id"`
+			IDs []int64 `json:"ids"`
+		} `json:"arguments"`
+	}
+	if err := json.Unmarshal(messages[len(messages)-1].Params, &params); err != nil {
+		t.Fatal(err)
+	}
+	args := params.Arguments
+	if args.ID != 9007199254740993 || len(args.IDs) != 1 || args.IDs[0] != 9007199254740995 {
+		t.Errorf("tools/call arguments changed: %+v", args)
+	}
+}
+
 func TestConvertTools_MultipleDontShareClosure(t *testing.T) {
 	mt := newMockTransport()
 	c := NewClient("test", "1.0", WithTransport(mt))
